@@ -1,0 +1,58 @@
+name: Via
+options:
+  deploymentTarget:
+    macOS: "14.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_HARDENED_RUNTIME: YES
+targets:
+  ViaCore:
+    type: library.static
+    platform: macOS
+    sources: [Sources/ViaCore]
+  ViaTunnel:
+    type: tool
+    platform: macOS
+    sources: [Sources/ViaTunnel]
+    dependencies:
+      - target: ViaCore
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.quiddance.via.tunnel
+      OTHER_CODE_SIGN_FLAGS: --identifier com.quiddance.via.tunnel
+  Via:
+    type: application
+    platform: macOS
+    sources:
+      - Sources/ViaApp
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.quiddance.via
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_CFBundleDisplayName: Via
+      INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+      MARKETING_VERSION: "0.1.0"
+      CURRENT_PROJECT_VERSION: "1"
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - target: ViaCore
+      - target: ViaTunnel
+        embed: false
+    postBuildScripts:
+      - name: Embed tunnel service
+        inputFiles:
+          - $(BUILT_PRODUCTS_DIR)/ViaTunnel
+          - $(SRCROOT)/Resources/LaunchDaemons/com.quiddance.via.tunnel.plist
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/MacOS/ViaTunnel
+          - $(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Library/LaunchDaemons/com.quiddance.via.tunnel.plist
+        script: |
+          set -eu
+          mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")" "$(dirname "$SCRIPT_OUTPUT_FILE_1")"
+          /bin/cp -p "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
+          /bin/cp "$SCRIPT_INPUT_FILE_1" "$SCRIPT_OUTPUT_FILE_1"
+schemes:
+  Via:
+    build:
+      targets:
+        Via: all

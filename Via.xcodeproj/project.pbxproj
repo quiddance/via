@@ -1,0 +1,626 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0059EDC21A47DB865D917636 /* OpenConnect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6880B795CA89D2068ED82B96 /* OpenConnect.swift */; };
+		2202C9161C448EA2EA3074A0 /* Authentication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BE58BD4FD03AE75796C6240 /* Authentication.swift */; };
+		30C0353EA3C47B155838F760 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4A29B8DD2301D8AAAAC32BB2 /* Assets.xcassets */; };
+		3D7EEEB54D32DE2C699816E9 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23CC45CE11D05BFD66618940 /* main.swift */; };
+		3DF01ECC31183E0291FDB771 /* TunnelIPC.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05766A4135F8AD69553ADF19 /* TunnelIPC.swift */; };
+		52B77C6FD12A5D68496E9115 /* libViaCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = E2A02707524F6567ACF8536A /* libViaCore.a */; };
+		57B1A9FB525D6ABC3872C628 /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE633CEB2D65E2ADA6EDD64A /* Design.swift */; };
+		5F32376E63A0B4A6CB5590F9 /* Sheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B230EB8614061CD221B57C57 /* Sheets.swift */; };
+		6BE27EFEC69EC8B8F90A7CF7 /* Profile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75BE814EC04E49F6B6FEE30D /* Profile.swift */; };
+		95614EFE7B1DC3ADB69A72FD /* ViaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 162941CAE24B4B6270CAE8BC /* ViaApp.swift */; };
+		A5F55EF3E4B9A8FFA33009CF /* Credentials.swift in Sources */ = {isa = PBXBuildFile; fileRef = 661C558C627993F05CC7EDA7 /* Credentials.swift */; };
+		CEA26C9F8591301FD8B91890 /* ViaModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF449537EBCFB60B90834914 /* ViaModel.swift */; };
+		EC6F0A1659F1A912FE53FA4D /* libViaCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = E2A02707524F6567ACF8536A /* libViaCore.a */; };
+		EF674CD06CEACC7FA5C83C00 /* Dashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EA9BCA31A08E8FE0D35E5EB /* Dashboard.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		7543C246C08A0DB70323CAB0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8EFD2BC48867BBBF2C784899 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = FF6CA753AF39D854D125885A;
+			remoteInfo = ViaCore;
+		};
+		B0EC9583406A59E47BE6C677 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8EFD2BC48867BBBF2C784899 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F70CCBC155A02E353B25AA87;
+			remoteInfo = ViaTunnel;
+		};
+		FD52238A16C232A90CD7E06A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8EFD2BC48867BBBF2C784899 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = FF6CA753AF39D854D125885A;
+			remoteInfo = ViaCore;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		05766A4135F8AD69553ADF19 /* TunnelIPC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelIPC.swift; sourceTree = "<group>"; };
+		162941CAE24B4B6270CAE8BC /* ViaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViaApp.swift; sourceTree = "<group>"; };
+		23CC45CE11D05BFD66618940 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		3BE58BD4FD03AE75796C6240 /* Authentication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Authentication.swift; sourceTree = "<group>"; };
+		4A29B8DD2301D8AAAAC32BB2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		661C558C627993F05CC7EDA7 /* Credentials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Credentials.swift; sourceTree = "<group>"; };
+		6880B795CA89D2068ED82B96 /* OpenConnect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenConnect.swift; sourceTree = "<group>"; };
+		75BE814EC04E49F6B6FEE30D /* Profile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Profile.swift; sourceTree = "<group>"; };
+		8089A98104679EF43B646CEC /* ViaTunnel */ = {isa = PBXFileReference; includeInIndex = 0; path = ViaTunnel; sourceTree = BUILT_PRODUCTS_DIR; };
+		9EA9BCA31A08E8FE0D35E5EB /* Dashboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dashboard.swift; sourceTree = "<group>"; };
+		AE633CEB2D65E2ADA6EDD64A /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
+		B230EB8614061CD221B57C57 /* Sheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sheets.swift; sourceTree = "<group>"; };
+		BF449537EBCFB60B90834914 /* ViaModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViaModel.swift; sourceTree = "<group>"; };
+		D5D785990C6A36466C4509FC /* Via.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Via.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E2A02707524F6567ACF8536A /* libViaCore.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libViaCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		76B87D94A11B5D363FA7F9B4 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				52B77C6FD12A5D68496E9115 /* libViaCore.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F80A43B3D65BB58C3331902E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EC6F0A1659F1A912FE53FA4D /* libViaCore.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0FD93A31588DE057464D046B /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				E2A02707524F6567ACF8536A /* libViaCore.a */,
+				D5D785990C6A36466C4509FC /* Via.app */,
+				8089A98104679EF43B646CEC /* ViaTunnel */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		50F3970EB0474440A69ED99A = {
+			isa = PBXGroup;
+			children = (
+				AB321FA90D80280018AA704E /* ViaApp */,
+				E5C71EEC156CBD1909CB8B96 /* ViaCore */,
+				EC3FBC3E0F5BC1BD1C9D2455 /* ViaTunnel */,
+				0FD93A31588DE057464D046B /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		AB321FA90D80280018AA704E /* ViaApp */ = {
+			isa = PBXGroup;
+			children = (
+				4A29B8DD2301D8AAAAC32BB2 /* Assets.xcassets */,
+				3BE58BD4FD03AE75796C6240 /* Authentication.swift */,
+				9EA9BCA31A08E8FE0D35E5EB /* Dashboard.swift */,
+				AE633CEB2D65E2ADA6EDD64A /* Design.swift */,
+				B230EB8614061CD221B57C57 /* Sheets.swift */,
+				162941CAE24B4B6270CAE8BC /* ViaApp.swift */,
+				BF449537EBCFB60B90834914 /* ViaModel.swift */,
+			);
+			name = ViaApp;
+			path = Sources/ViaApp;
+			sourceTree = "<group>";
+		};
+		E5C71EEC156CBD1909CB8B96 /* ViaCore */ = {
+			isa = PBXGroup;
+			children = (
+				661C558C627993F05CC7EDA7 /* Credentials.swift */,
+				6880B795CA89D2068ED82B96 /* OpenConnect.swift */,
+				75BE814EC04E49F6B6FEE30D /* Profile.swift */,
+				05766A4135F8AD69553ADF19 /* TunnelIPC.swift */,
+			);
+			name = ViaCore;
+			path = Sources/ViaCore;
+			sourceTree = "<group>";
+		};
+		EC3FBC3E0F5BC1BD1C9D2455 /* ViaTunnel */ = {
+			isa = PBXGroup;
+			children = (
+				23CC45CE11D05BFD66618940 /* main.swift */,
+			);
+			name = ViaTunnel;
+			path = Sources/ViaTunnel;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A0F410778E8A672EF367D13B /* Via */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4A8C5BFE9D046FE739B897A6 /* Build configuration list for PBXNativeTarget "Via" */;
+			buildPhases = (
+				42B4D4C9FC431F7E5357229B /* Sources */,
+				9E16FD691BBFF7E4A6264793 /* Resources */,
+				F80A43B3D65BB58C3331902E /* Frameworks */,
+				C023153836ACC0EF74E7D3DA /* Embed tunnel service */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				EF874E237B3AE27B9E3237A2 /* PBXTargetDependency */,
+				1C5C50B82C5DF01E7995CA8C /* PBXTargetDependency */,
+			);
+			name = Via;
+			packageProductDependencies = (
+			);
+			productName = Via;
+			productReference = D5D785990C6A36466C4509FC /* Via.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F70CCBC155A02E353B25AA87 /* ViaTunnel */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 200B5EEB8186A97A25BBB017 /* Build configuration list for PBXNativeTarget "ViaTunnel" */;
+			buildPhases = (
+				73EA277D5E735DB4E53E5C0E /* Sources */,
+				76B87D94A11B5D363FA7F9B4 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				87370A3F094263CDAF3EF544 /* PBXTargetDependency */,
+			);
+			name = ViaTunnel;
+			packageProductDependencies = (
+			);
+			productName = ViaTunnel;
+			productReference = 8089A98104679EF43B646CEC /* ViaTunnel */;
+			productType = "com.apple.product-type.tool";
+		};
+		FF6CA753AF39D854D125885A /* ViaCore */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 652C53D1CC23266458D94E62 /* Build configuration list for PBXNativeTarget "ViaCore" */;
+			buildPhases = (
+				9290359E0B42D5719530883B /* Sources */,
+				411820994EDFE0973CA63558 /* Copy Swift Objective-C Interface Header */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ViaCore;
+			packageProductDependencies = (
+			);
+			productName = ViaCore;
+			productReference = E2A02707524F6567ACF8536A /* libViaCore.a */;
+			productType = "com.apple.product-type.library.static";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		8EFD2BC48867BBBF2C784899 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					A0F410778E8A672EF367D13B = {
+						ProvisioningStyle = Automatic;
+					};
+					F70CCBC155A02E353B25AA87 = {
+						ProvisioningStyle = Automatic;
+					};
+					FF6CA753AF39D854D125885A = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 1CBFF8FC26A34377309F589F /* Build configuration list for PBXProject "Via" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 50F3970EB0474440A69ED99A;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 0FD93A31588DE057464D046B /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A0F410778E8A672EF367D13B /* Via */,
+				FF6CA753AF39D854D125885A /* ViaCore */,
+				F70CCBC155A02E353B25AA87 /* ViaTunnel */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		9E16FD691BBFF7E4A6264793 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				30C0353EA3C47B155838F760 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		411820994EDFE0973CA63558 /* Copy Swift Objective-C Interface Header */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(DERIVED_SOURCES_DIR)/$(SWIFT_OBJC_INTERFACE_HEADER_NAME)",
+			);
+			name = "Copy Swift Objective-C Interface Header";
+			outputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/include/$(PRODUCT_MODULE_NAME)/$(SWIFT_OBJC_INTERFACE_HEADER_NAME)",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "ditto \"${SCRIPT_INPUT_FILE_0}\" \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+		};
+		C023153836ACC0EF74E7D3DA /* Embed tunnel service */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/ViaTunnel",
+				"$(SRCROOT)/Resources/LaunchDaemons/com.quiddance.via.tunnel.plist",
+			);
+			name = "Embed tunnel service";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/MacOS/ViaTunnel",
+				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Library/LaunchDaemons/com.quiddance.via.tunnel.plist",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\nmkdir -p \"$(dirname \"$SCRIPT_OUTPUT_FILE_0\")\" \"$(dirname \"$SCRIPT_OUTPUT_FILE_1\")\"\n/bin/cp -p \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_OUTPUT_FILE_0\"\n/bin/cp \"$SCRIPT_INPUT_FILE_1\" \"$SCRIPT_OUTPUT_FILE_1\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		42B4D4C9FC431F7E5357229B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2202C9161C448EA2EA3074A0 /* Authentication.swift in Sources */,
+				EF674CD06CEACC7FA5C83C00 /* Dashboard.swift in Sources */,
+				57B1A9FB525D6ABC3872C628 /* Design.swift in Sources */,
+				5F32376E63A0B4A6CB5590F9 /* Sheets.swift in Sources */,
+				95614EFE7B1DC3ADB69A72FD /* ViaApp.swift in Sources */,
+				CEA26C9F8591301FD8B91890 /* ViaModel.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		73EA277D5E735DB4E53E5C0E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3D7EEEB54D32DE2C699816E9 /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9290359E0B42D5719530883B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A5F55EF3E4B9A8FFA33009CF /* Credentials.swift in Sources */,
+				0059EDC21A47DB865D917636 /* OpenConnect.swift in Sources */,
+				6BE27EFEC69EC8B8F90A7CF7 /* Profile.swift in Sources */,
+				3DF01ECC31183E0291FDB771 /* TunnelIPC.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		1C5C50B82C5DF01E7995CA8C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F70CCBC155A02E353B25AA87 /* ViaTunnel */;
+			targetProxy = B0EC9583406A59E47BE6C677 /* PBXContainerItemProxy */;
+		};
+		87370A3F094263CDAF3EF544 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = FF6CA753AF39D854D125885A /* ViaCore */;
+			targetProxy = 7543C246C08A0DB70323CAB0 /* PBXContainerItemProxy */;
+		};
+		EF874E237B3AE27B9E3237A2 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = FF6CA753AF39D854D125885A /* ViaCore */;
+			targetProxy = FD52238A16C232A90CD7E06A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		1C0A4B87A1C520327F6B3DE2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				OTHER_CODE_SIGN_FLAGS = "--identifier com.quiddance.via.tunnel";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.quiddance.via.tunnel;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		3C376289CB18FBFAAFA31FA9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Via;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.quiddance.via;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		6FA78ABB380CFDFA8711B55C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		85CAB618BA73D43F540E8413 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		8B7F96A271AEAE924F97618E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				OTHER_CODE_SIGN_FLAGS = "--identifier com.quiddance.via.tunnel";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.quiddance.via.tunnel;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		9DBF6C8ADDF6CBA166F26740 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		C98CD33F6585B305045E3A88 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Via;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.quiddance.via;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		EEF19678B6D7CA3F7753E5C8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1CBFF8FC26A34377309F589F /* Build configuration list for PBXProject "Via" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6FA78ABB380CFDFA8711B55C /* Debug */,
+				EEF19678B6D7CA3F7753E5C8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		200B5EEB8186A97A25BBB017 /* Build configuration list for PBXNativeTarget "ViaTunnel" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1C0A4B87A1C520327F6B3DE2 /* Debug */,
+				8B7F96A271AEAE924F97618E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		4A8C5BFE9D046FE739B897A6 /* Build configuration list for PBXNativeTarget "Via" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C98CD33F6585B305045E3A88 /* Debug */,
+				3C376289CB18FBFAAFA31FA9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		652C53D1CC23266458D94E62 /* Build configuration list for PBXNativeTarget "ViaCore" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9DBF6C8ADDF6CBA166F26740 /* Debug */,
+				85CAB618BA73D43F540E8413 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 8EFD2BC48867BBBF2C784899 /* Project object */;
+}
