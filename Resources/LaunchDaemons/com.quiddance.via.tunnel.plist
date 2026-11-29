@@ -10,6 +10,15 @@
     <dict>
         <key>com.quiddance.via.tunnel</key>
         <true/>
+        <key>com.quiddance.via.tunnel.exclusions</key>
+        <true/>
+    </dict>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>GNUTLS_SYSTEM_PRIORITY_FILE</key>
+        <string>/dev/null</string>
+        <key>P11_KIT_NO_USER_CONFIG</key>
+        <string>1</string>
     </dict>
     <key>ProcessType</key>
     <string>Interactive</string>

@@ -1,14 +1,17 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 import ViaCore
+import ViaOpenConnect
 
 struct ProfileEditor: View {
     @Environment(\.dismiss) private var dismiss
     @FocusState private var serverFocused: Bool
     @State var draft: Profile
     let isNew: Bool
-    let save: (Profile) throws -> Void
+    let save: (Profile, String?) throws -> Void
     @State private var advanced = false
+    @State private var password = ""
     @State private var issue: String?
 
     var body: some View {
@@ -26,6 +29,11 @@ struct ProfileEditor: View {
                     }
                     if draft.login == .password {
                         TextField("Username", text: $draft.username, prompt: Text("Your VPN account"))
+                        SecureField("Password", text: $password, prompt: Text("Optional"))
+                            .textContentType(.password)
+                        Text("If entered, the password is saved in Keychain.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 DisclosureGroup("Advanced", isExpanded: $advanced) {
@@ -36,17 +44,19 @@ struct ProfileEditor: View {
                     Toggle("Use HTTPS transport only", isOn: $draft.disableUDP)
                         .help("Disable the UDP transport if your network blocks it.")
                 }
+                applicationSection(blocked: false)
+                applicationSection(blocked: true)
             }
             .formStyle(.grouped)
-            .scrollDisabled(true)
-            .fixedSize(horizontal: false, vertical: true)
+            .frame(height: 470)
             if let issue { Text(issue).font(.callout).foregroundStyle(.red) }
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(isNew ? "Add Profile" : "Save") {
                     do {
-                        try save(draft)
+                        try save(draft, draft.login == .password && !password.isEmpty ? password : nil)
+                        password = ""
                         dismiss()
                     } catch {
                         issue = error.localizedDescription
@@ -59,11 +69,77 @@ struct ProfileEditor: View {
                           (draft.login == .password && draft.username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
             }
         }
+        .onChange(of: draft.login) { _, method in
+            if method != .password { password = "" }
+        }
         .padding(23)
         .frame(width: 465)
         .onAppear {
             serverFocused = isNew
             advanced = draft.vpnProtocol != .ssl || !draft.group.isEmpty || draft.disableUDP
+        }
+    }
+
+    private func applicationSection(blocked: Bool) -> some View {
+        let keyPath: WritableKeyPath<Profile, [ExcludedApplication]> = blocked ? \.blockedApplications : \.excludedApplications
+        return Section(blocked ? "Blocked Apps" : "Excluded Apps") {
+            Text(blocked
+                 ? "These apps cannot use the network while this profile is connected. Access returns after disconnecting."
+                 : "These apps use your regular internet connection while this profile is connected. Other apps follow the VPN routes.")
+                .font(.caption).foregroundStyle(.secondary)
+            ForEach(draft[keyPath: keyPath]) { app in
+                HStack(spacing: 10) {
+                    Image(nsImage: NSWorkspace.shared.icon(forFile: app.path))
+                        .resizable().frame(width: 28, height: 28).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(app.name)
+                        Text(app.path).font(.caption).foregroundStyle(.secondary)
+                            .lineLimit(1).truncationMode(.middle)
+                    }
+                    Spacer(minLength: 8)
+                    Button {
+                        draft[keyPath: keyPath].removeAll { $0.id == app.id }
+                    } label: { Image(systemName: "minus.circle") }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Remove \(app.name) from \(blocked ? "blocked apps" : "exclusions")")
+                }
+            }
+            Button("Add Apps…", systemImage: "plus") { chooseApplications(blocked: blocked) }
+                .accessibilityLabel(blocked ? "Add blocked apps" : "Add excluded apps")
+            Text(blocked
+                 ? "Adding an app here removes its exclusion. Apps may need to reconnect after the VPN disconnects."
+                 : "Reopen excluded apps after connecting. System DNS lookups still use the VPN’s DNS settings.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func chooseApplications(blocked: Bool) {
+        let keyPath: WritableKeyPath<Profile, [ExcludedApplication]> = blocked ? \.blockedApplications : \.excludedApplications
+        let other: WritableKeyPath<Profile, [ExcludedApplication]> = blocked ? \.excludedApplications : \.blockedApplications
+        let panel = NSOpenPanel()
+        panel.title = blocked ? "Block Apps with This Profile" : "Exclude Apps from This Profile"
+        panel.prompt = "Add Apps"
+        panel.allowedContentTypes = [.applicationBundle]
+        panel.allowsMultipleSelection = true
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.begin { response in
+            guard response == .OK else { return }
+            do {
+                var updated = draft[keyPath: keyPath]
+                for selected in panel.urls {
+                    let url = selected.resolvingSymlinksInPath().standardizedFileURL
+                    guard let bundle = Bundle(url: url), bundle.executableURL != nil else { throw ViaError.invalidApplication }
+                    let name = (bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
+                        ?? (bundle.object(forInfoDictionaryKey: "CFBundleName") as? String)
+                        ?? url.deletingPathExtension().lastPathComponent
+                    let app = try ExcludedApplication(path: url.path, name: name)
+                    if !updated.contains(where: { $0.id == app.id }) { updated.append(app) }
+                }
+                guard updated.count <= 128 else { throw ViaError.invalidApplication }
+                draft[keyPath: keyPath] = updated
+                draft[keyPath: other].removeAll { app in updated.contains { $0.id == app.id } }
+                issue = nil
+            } catch { issue = error.localizedDescription }
         }
     }
 }
@@ -91,7 +167,7 @@ struct PasswordSheet: View {
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Connect") {
                     do {
-                        _ = try OpenConnect.passwordInput(password)
+                        try GatewayCredentials.validatePassword(password)
                         connect(password, remember)
                         password = ""
                         dismiss()
@@ -111,36 +187,17 @@ struct PasswordSheet: View {
 struct SetupSheet: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var model: ViaModel
-    @State private var copied = false
-    private let install = "sudo /opt/local/bin/port install openconnect"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 19) {
             Text("VPN Setup").font(.title2.weight(.semibold))
-            setupRow("OpenConnect", complete: model.setup != .missingEngine) {
-                if model.setup == .missingEngine {
-                    Text("Install MacPorts, then run this command in Terminal.")
-                        .font(.callout).foregroundStyle(.secondary)
-                    HStack {
-                        Text(install).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
-                        Spacer()
-                        Button(copied ? "Copied" : "Copy") {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(install, forType: .string)
-                            copied = true
-                        }
-                    }
-                    .padding(8)
-                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 7))
-                    Link("Download MacPorts", destination: URL(string: "https://www.macports.org/install.php")!)
-                        .font(.callout)
-                }
+            setupRow("OpenConnect", complete: true) {
+                Text("Version \(OpenConnectSession.version) is included with Via.")
+                    .font(.callout).foregroundStyle(.secondary)
             }
             Divider()
             setupRow("Tunnel Service", complete: model.setup == .ready) {
                 switch model.setup {
-                case .missingEngine:
-                    Text("OpenConnect must be installed first.").font(.callout).foregroundStyle(.secondary)
                 case .needsSigning:
                     Text("Build Via and its tunnel service with the same Apple Development team in Xcode.")
                         .font(.callout).foregroundStyle(.secondary)
@@ -154,6 +211,18 @@ struct SetupSheet: View {
                     Button("Open System Settings") { model.openApproval() }
                 case .ready:
                     Text("Via can create VPN tunnels.").font(.callout).foregroundStyle(.secondary)
+                    Button("Restart Tunnel Service") { model.restartService() }
+                        .disabled(!model.canEdit)
+                        .help("Reload the background service after updating Via. Disconnect first.")
+                }
+            }
+            if model.profiles.contains(where: { $0.hasAppRules }) {
+                Divider()
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("App Rules").font(.headline)
+                    Text("App rules require Via’s network extension. Excluded apps use its proxy; blocked apps use its network filter. Allow the requested configuration on first use.")
+                        .font(.callout).foregroundStyle(.secondary)
+                    Button("Open System Settings") { model.openApproval() }
                 }
             }
             if let issue = model.issue { Text(issue).font(.callout).foregroundStyle(.red) }
@@ -172,7 +241,7 @@ struct SetupSheet: View {
         HStack(alignment: .top, spacing: 11) {
             Image(systemName: complete ? "checkmark.circle.fill" : "circle")
                 .font(.system(size: 16))
-                .foregroundStyle(complete ? Color.green : .secondary)
+                .foregroundStyle(complete ? Palette().accent : .secondary)
                 .accessibilityLabel(complete ? "Complete" : "Required")
             VStack(alignment: .leading, spacing: 7) {
                 Text(title).font(.headline)

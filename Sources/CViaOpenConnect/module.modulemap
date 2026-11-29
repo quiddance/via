@@ -1,0 +1,4 @@
+module CViaOpenConnect {
+    header "CViaOpenConnect.h"
+    export *
+}

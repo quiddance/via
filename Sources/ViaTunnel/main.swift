@@ -2,6 +2,7 @@ import Darwin
 import Foundation
 import SystemConfiguration
 import ViaCore
+import ViaOpenConnect
 
 private func consoleUID() -> uid_t? {
     var uid: uid_t = 0
@@ -9,74 +10,264 @@ private func consoleUID() -> uid_t? {
     return uid
 }
 
-private func rootOwnedPath(_ path: String) -> Bool {
-    guard let resolved = realpath(path, nil) else { return false }
-    defer { free(resolved) }
-    let canonical = String(cString: resolved)
-    guard canonical.hasPrefix("/opt/local/") else { return false }
-    var file = stat()
-    guard lstat(canonical, &file) == 0, (file.st_mode & S_IFMT) == S_IFREG else { return false }
-    for candidate in [path, canonical] {
-        var current = candidate
-        while current != "/" {
-            var info = stat()
-            guard lstat(current, &info) == 0, info.st_uid == 0,
-                  (info.st_mode & S_IFMT) == S_IFLNK || info.st_mode & 0o022 == 0
-            else { return false }
-            current = (current as NSString).deletingLastPathComponent
-        }
+// TunnelHost.queue owns snapshot and requestedEnd. The engine handles its own cancellation lock.
+private final class ActiveTunnel: @unchecked Sendable {
+    let owner: uid_t
+    let request: TunnelRequest
+    let policy: ExclusionPolicy
+    let engine = OpenConnectSession()
+    var engineStarted = false
+    var readyProviders = Set<String>()
+    var snapshot: TunnelSnapshot
+    var requestedEnd: TunnelStatus.End?
+
+    init(owner: uid_t, start: TunnelStart) throws {
+        self.owner = owner
+        request = start.request
+        policy = try ExclusionPolicy(sessionID: start.sessionID, owner: owner,
+                                     applications: start.profile.excludedApplications,
+                                     blockedApplications: start.profile.blockedApplications)
+        snapshot = TunnelSnapshot(id: start.sessionID, profile: start.profile)
     }
-    return true
 }
 
-private final class TunnelHost: NSObject, NSXPCListenerDelegate {
+// The listener forwards client work to queue, which serializes tunnel ownership and observers.
+private final class TunnelHost: NSObject, NSXPCListenerDelegate, @unchecked Sendable {
     let queue = DispatchQueue(label: "com.quiddance.via.tunnel.session")
-    var active: Session?
-    var shuttingDown = false
+    private var active: ActiveTunnel?
+    private var observers: [ObjectIdentifier: Client] = [:]
+    private var shuttingDown = false
+    private var exclusionClients: [String: ExclusionClient] = [:]
+
+    func observeExclusions(_ client: ExclusionClient) {
+        guard let provider = client.provider else { return }
+        if exclusionClients[provider] !== client { exclusionClients[provider]?.connection.invalidate() }
+        exclusionClients[provider] = client
+        client.send(active?.policy)
+    }
+
+    func exclusionsReady(_ sessionID: UUID, client: ExclusionClient) {
+        guard let provider = client.provider, exclusionClients[provider] === client,
+              let active, active.snapshot.id == sessionID,
+              active.snapshot.phase == .connecting, !active.engineStarted else { return }
+        active.readyProviders.insert(provider)
+        if active.policy.requiredProviders.isSubset(of: active.readyProviders) { launch(active) }
+    }
+
+    func exclusionsLost(_ client: ExclusionClient) {
+        guard let provider = client.provider, exclusionClients[provider] === client else { return }
+        exclusionClients.removeValue(forKey: provider)
+        if let active, active.policy.requiredProviders.contains(provider) { stop(active, reason: .exclusionsUnavailable) }
+    }
+
+    private func sendPolicy(_ policy: ExclusionPolicy?) {
+        for client in exclusionClients.values { client.send(policy) }
+    }
 
     func shutdown() {
         queue.async {
             self.shuttingDown = true
             guard let active = self.active else { exit(0) }
-            active.stop()
+            self.stop(active, reason: .stopped)
         }
+    }
+
+    func consoleUserChanged() {
+        let current = consoleUID()
+        for client in observers.values where client.uid != current {
+            client.connection?.invalidate()
+        }
+        guard let active, active.owner != current else { return }
+        stop(active, reason: .stopped)
     }
 
     func listener(_ listener: NSXPCListener, shouldAcceptNewConnection connection: NSXPCConnection) -> Bool {
         guard connection.effectiveUserIdentifier == consoleUID() else { return false }
-        let session = Session(host: self, connection: connection)
+        let client = Client(host: self, connection: connection)
         connection.exportedInterface = NSXPCInterface(with: TunnelService.self)
-        connection.exportedObject = session
+        connection.exportedObject = client
         connection.remoteObjectInterface = NSXPCInterface(with: TunnelEvents.self)
-        connection.invalidationHandler = { [weak session] in session?.stop() }
-        connection.interruptionHandler = { [weak session] in session?.stop() }
+        connection.invalidationHandler = { [weak client] in client?.detach() }
+        connection.interruptionHandler = { [weak client] in client?.detach() }
+        connection.resume()
+        return true
+    }
+
+    func observe(_ client: Client) {
+        observers[ObjectIdentifier(client)] = client
+        if let active, active.owner == client.uid {
+            client.send(.active(active.snapshot))
+        } else {
+            client.send(.idle)
+        }
+    }
+
+    func detach(_ client: Client) {
+        observers.removeValue(forKey: ObjectIdentifier(client))
+    }
+
+    func start(_ request: TunnelStart, owner: uid_t) throws {
+        guard !shuttingDown else { throw ViaError.service }
+        guard active == nil else { throw ViaError.busy }
+        _ = try request.request.validatedServer()
+
+        let tunnel = try ActiveTunnel(owner: owner, start: request)
+        active = tunnel
+        publish(.active(tunnel.snapshot), owner: owner)
+        sendPolicy(tunnel.policy)
+
+        queue.asyncAfter(deadline: .now() + 45) { [weak self, weak tunnel] in
+            guard let self, let tunnel, self.active === tunnel, tunnel.snapshot.phase == .connecting else { return }
+            self.stop(tunnel, reason: .timedOut)
+        }
+
+        if tunnel.policy.requiredProviders.isEmpty { launch(tunnel) }
+    }
+
+    private func launch(_ tunnel: ActiveTunnel) {
+        guard !tunnel.engineStarted else { return }
+        tunnel.engineStarted = true
+        let owner = tunnel.owner
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result: TunnelStatus.End
+            do {
+                let event: @Sendable (TunnelEvent) -> Void = { [weak self, weak tunnel] event in
+                    guard let self, let tunnel else { return }
+                    self.queue.async {
+                        guard self.active === tunnel, tunnel.snapshot.receive(event) else { return }
+                        self.publish(.active(tunnel.snapshot), owner: owner)
+                    }
+                }
+                try NetworkScript.withEmbeddedScript(event: event) { script in
+                    try tunnel.engine.tunnel(tunnel.request, routeScript: script, event: event)
+                }
+                result = .failed
+            } catch {
+                result = (error as? ViaError) == .certificate ? .certificateRejected : .failed
+            }
+            self.queue.async {
+                guard self.active === tunnel else { return }
+                self.active = nil
+                self.sendPolicy(nil)
+                if self.shuttingDown { exit(0) }
+                self.publish(.ended(tunnel.snapshot.id, tunnel.requestedEnd ?? result), owner: owner)
+            }
+        }
+    }
+
+    func stop(_ sessionID: UUID, owner: uid_t) {
+        guard let active, active.owner == owner, active.snapshot.id == sessionID else { return }
+        stop(active, reason: .stopped)
+    }
+
+    private func stop(_ tunnel: ActiveTunnel, reason: TunnelStatus.End) {
+        guard tunnel.snapshot.startStopping() else { return }
+        tunnel.requestedEnd = reason
+        publish(.active(tunnel.snapshot), owner: tunnel.owner)
+        if !tunnel.engineStarted {
+            active = nil
+            sendPolicy(nil)
+            if shuttingDown { exit(0) }
+            publish(.ended(tunnel.snapshot.id, reason), owner: tunnel.owner)
+            return
+        }
+        tunnel.engine.cancel()
+    }
+
+    private func publish(_ status: TunnelStatus, owner: uid_t) {
+        guard owner == consoleUID() else { return }
+        for client in observers.values where client.uid == owner {
+            client.send(status)
+        }
+    }
+}
+
+private final class ExclusionListener: NSObject, NSXPCListenerDelegate {
+    let host: TunnelHost
+    init(host: TunnelHost) { self.host = host }
+
+    func listener(_ listener: NSXPCListener, shouldAcceptNewConnection connection: NSXPCConnection) -> Bool {
+        let client = ExclusionClient(host: host, connection: connection)
+        connection.exportedInterface = NSXPCInterface(with: ExclusionService.self)
+        connection.exportedObject = client
+        connection.remoteObjectInterface = NSXPCInterface(with: ExclusionEvents.self)
+        connection.invalidationHandler = { [weak client] in client?.detach() }
+        connection.interruptionHandler = { [weak client] in client?.detach() }
         connection.resume()
         return true
     }
 }
 
-private final class Session: NSObject, TunnelService {
+private final class ExclusionClient: NSObject, ExclusionService, @unchecked Sendable {
     unowned let host: TunnelHost
-    weak var connection: NSXPCConnection?
-    let uid: uid_t
-    var process: Process?
-    var cancelled = false
-    var connected = false
+    let connection: NSXPCConnection
+    private var detached = false
+    private(set) var provider: String?
 
     init(host: TunnelHost, connection: NSXPCConnection) {
         self.host = host
         self.connection = connection
-        self.uid = connection.effectiveUserIdentifier
+    }
+
+    func observe(_ provider: String) {
+        host.queue.async {
+            guard !self.detached, ["proxy", "filter"].contains(provider),
+                  self.provider == nil || self.provider == provider else { return }
+            self.provider = provider
+            self.host.observeExclusions(self)
+        }
+    }
+
+    func ready(_ sessionID: String) {
+        host.queue.async {
+            guard !self.detached, let id = UUID(uuidString: sessionID) else { return }
+            self.host.exclusionsReady(id, client: self)
+        }
+    }
+
+    func detach() {
+        host.queue.async {
+            self.detached = true
+            self.host.exclusionsLost(self)
+            self.connection.invalidate()
+        }
+    }
+
+    func send(_ policy: ExclusionPolicy?) {
+        let proxy = connection.remoteObjectProxyWithErrorHandler { [weak self] _ in self?.detach() } as? ExclusionEvents
+        do { proxy?.updatePolicy(try policy.map { try JSONEncoder().encode($0) }) }
+        catch { detach() }
+    }
+}
+
+private final class Client: NSObject, TunnelService {
+    unowned let host: TunnelHost
+    weak var connection: NSXPCConnection?
+    let uid: uid_t
+    private var detached = false
+
+    init(host: TunnelHost, connection: NSXPCConnection) {
+        self.host = host
+        self.connection = connection
+        uid = connection.effectiveUserIdentifier
+    }
+
+    private var authorized: Bool { !detached && uid == consoleUID() }
+
+    func observe() {
+        host.queue.async {
+            guard self.authorized else { return }
+            self.host.observe(self)
+        }
     }
 
     func start(_ data: Data, reply: @escaping (String?) -> Void) {
         host.queue.async {
             do {
-                guard !self.host.shuttingDown, !self.cancelled, self.uid == consoleUID() else { throw ViaError.service }
-                guard self.host.active == nil else { throw ViaError.busy }
+                guard self.authorized else { throw ViaError.service }
                 guard data.count <= 524_288 else { throw ViaError.incompleteAuthentication }
-                let request = try JSONDecoder().decode(TunnelRequest.self, from: data)
-                try self.launch(request)
+                let start = try JSONDecoder().decode(TunnelStart.self, from: data)
+                try self.host.start(start, owner: self.uid)
                 reply(nil)
             } catch let error as ViaError {
                 reply(error.localizedDescription)
@@ -86,89 +277,51 @@ private final class Session: NSObject, TunnelService {
         }
     }
 
-    private func launch(_ request: TunnelRequest) throws {
-        guard let executable = OpenConnect.installedExecutable, rootOwnedPath(executable),
-              rootOwnedPath(OpenConnect.networkScript) else { throw ViaError.backendMissing }
-        let child = Process()
-        child.executableURL = URL(fileURLWithPath: executable)
-        child.arguments = try request.arguments()
-        child.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": "/var/root", "LC_ALL": "C"]
-        child.currentDirectoryURL = URL(fileURLWithPath: "/")
-        let input = Pipe()
-        let logs = Pipe()
-        child.standardInput = input
-        child.standardOutput = logs
-        child.standardError = FileHandle.nullDevice
-        child.terminationHandler = { [weak self] child in
-            self?.host.queue.async { [weak self] in self?.finish(child) }
-        }
-        try child.run()
-        process = child
-        host.active = self
-
-        DispatchQueue.global(qos: .utility).async { [weak self] in
-            let cookie = Data((request.cookie + "\n").utf8)
-            do { try input.fileHandleForWriting.write(contentsOf: cookie) }
-            catch { self?.host.queue.async { [weak self] in self?.process?.terminate() } }
-            try? input.fileHandleForWriting.close()
-        }
-        DispatchQueue.global(qos: .utility).async { [weak self] in
-            let reader = logs.fileHandleForReading
-            defer { try? reader.close() }
-            var line = Data()
-            while let bytes = try? reader.read(upToCount: 4096), !bytes.isEmpty {
-                for byte in bytes {
-                    if byte == 10 {
-                        let message = String(decoding: line, as: UTF8.self)
-                        self?.host.queue.async { [weak self] in self?.handle(message, from: child) }
-                        line.removeAll(keepingCapacity: true)
-                    } else if line.count < 1024 {
-                        line.append(byte)
-                    }
-                }
-            }
-        }
-    }
-
-    private func handle(_ message: String, from child: Process) {
-        guard process === child, !cancelled else { return }
-        if message == OpenConnect.readyMarker {
-            connected = true
-            send(.connected)
-        } else if message == OpenConnect.networkFailureMarker {
-            child.terminate()
-        } else if connected && message == OpenConnect.reconnectingMarker {
-            send(.reconnecting)
-        }
-    }
-
-    func stop() {
+    func stop(_ sessionID: String) {
         host.queue.async {
-            self.cancelled = true
-            if let process = self.process, process.isRunning { process.terminate() }
+            guard self.authorized, let id = UUID(uuidString: sessionID) else { return }
+            self.host.stop(id, owner: self.uid)
         }
     }
 
-    private func finish(_ child: Process) {
-        guard process === child else { return }
-        process = nil
-        host.active = nil
-        if host.shuttingDown { exit(0) }
-        send(cancelled ? .stopped : .failed)
+    func detach() {
+        host.queue.async {
+            self.detached = true
+            self.host.detach(self)
+        }
     }
 
-    private func send(_ event: TunnelEvent) {
-        (connection?.remoteObjectProxy as? TunnelEvents)?.update(event.rawValue)
+    func send(_ status: TunnelStatus) {
+        guard let data = try? JSONEncoder().encode(status) else { return }
+        (connection?.remoteObjectProxy as? TunnelEvents)?.updateStatus(data)
     }
 }
 
 signal(SIGPIPE, SIG_IGN)
+setenv("PATH", "/usr/bin:/bin:/usr/sbin:/sbin", 1)
+setenv("HOME", "/var/root", 1)
+setenv("LC_ALL", "C", 1)
+chdir("/")
 private let host = TunnelHost()
+private let consoleKey = SCDynamicStoreKeyCreateConsoleUser(nil)
+guard let consoleStore = SCDynamicStoreCreate(nil, TunnelIPC.service as CFString, { _, _, _ in
+    host.consoleUserChanged()
+}, nil),
+    SCDynamicStoreSetNotificationKeys(consoleStore, [consoleKey] as CFArray, nil),
+    SCDynamicStoreSetDispatchQueue(consoleStore, host.queue)
+else { exit(EX_OSERR) }
+
 let listener = NSXPCListener(machServiceName: TunnelIPC.service)
 listener.delegate = host
 guard let requirement = TunnelIPC.peerRequirement(identifier: TunnelIPC.app) else { exit(EX_CONFIG) }
 listener.setConnectionCodeSigningRequirement(requirement)
 listener.resume()
+private let exclusionDelegate = ExclusionListener(host: host)
+private let exclusionListener = NSXPCListener(machServiceName: TunnelIPC.exclusionService)
+exclusionListener.delegate = exclusionDelegate
+guard let exclusionRequirement = TunnelIPC.peerRequirement(identifier: TunnelIPC.exclusions) else { exit(EX_CONFIG) }
+exclusionListener.setConnectionCodeSigningRequirement(exclusionRequirement)
+exclusionListener.resume()
 signal(SIGTERM, SIG_IGN)
 let termination = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
 termination.setEventHandler { host.shutdown() }

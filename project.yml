@@ -1,44 +1,152 @@
 name: Via
+configs:
+  Debug: debug
+  Release: release
+  Preview: release
 options:
   deploymentTarget:
     macOS: "14.0"
 settings:
   base:
     SWIFT_VERSION: "5.0"
+    CURRENT_PROJECT_VERSION: "3"
     CODE_SIGN_STYLE: Automatic
     ENABLE_HARDENED_RUNTIME: YES
+    ARCHS: $(NATIVE_ARCH_ACTUAL)
+    VIA_OPENCONNECT_RUNTIME: $(PROJECT_TEMP_DIR)/$(CONFIGURATION)/OpenConnectRuntime
+    VIA_NETWORK_EXTENSION_ENTITLEMENT: app-proxy-provider
+    VIA_CONTENT_FILTER_ENTITLEMENT: content-filter-provider
+settingGroups:
+  OpenConnectHeaders:
+    HEADER_SEARCH_PATHS:
+      - $(inherited)
+      - $(SRCROOT)/Sources/CViaOpenConnect
+      - $(VIA_OPENCONNECT_RUNTIME)/include
+    SWIFT_INCLUDE_PATHS:
+      - $(inherited)
+      - $(SRCROOT)/Sources/CViaOpenConnect
+  OpenConnectLink:
+    LIBRARY_SEARCH_PATHS:
+      - $(inherited)
+      - $(VIA_OPENCONNECT_RUNTIME)/lib
+    OTHER_LDFLAGS: $(inherited) -lopenconnect
+    LD_RUNPATH_SEARCH_PATHS:
+      - $(inherited)
+      - '@executable_path/../Frameworks'
 targets:
+  CViaOpenConnect:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: Sources/CViaOpenConnect
+        excludes: [module.modulemap]
+    settings:
+      groups: [OpenConnectHeaders]
+    preBuildScripts:
+      - name: Prepare OpenConnect runtime
+        script: |
+          set -eu
+          /usr/bin/python3 "$SRCROOT/Scripts/prepare-openconnect.py" "$VIA_OPENCONNECT_RUNTIME" "$NATIVE_ARCH_ACTUAL"
+        basedOnDependencyAnalysis: false
+  ViaOpenConnect:
+    type: library.static
+    platform: macOS
+    sources: [Sources/ViaOpenConnect]
+    dependencies:
+      - target: CViaOpenConnect
+      - target: ViaCore
+    settings:
+      groups: [OpenConnectHeaders]
   ViaCore:
     type: library.static
     platform: macOS
     sources: [Sources/ViaCore]
+  ViaExclusions:
+    type: system-extension
+    platform: macOS
+    sources: [Sources/ViaExclusions]
+    dependencies:
+      - target: ViaCore
+    info:
+      path: Resources/ViaExclusions-Info.plist
+      properties:
+        CFBundleDisplayName: Via App Exclusions
+        CFBundlePackageType: SYSX
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSSystemExtensionUsageDescription: Via uses this extension to keep selected apps outside the VPN.
+        NetworkExtension:
+          NEMachServiceName: $(TeamIdentifierPrefix)com.quiddance.via.exclusions
+          NEProviderClasses:
+            com.apple.networkextension.app-proxy: $(PRODUCT_MODULE_NAME).ProxyProvider
+            com.apple.networkextension.filter-data: $(PRODUCT_MODULE_NAME).BlockProvider
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.quiddance.via.exclusions
+        PRODUCT_NAME: com.quiddance.via.exclusions
+        PRODUCT_MODULE_NAME: ViaExclusions
+        CODE_SIGN_ENTITLEMENTS: Resources/ViaExclusions.entitlements
+        SKIP_INSTALL: YES
+      configs:
+        Preview:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: "-"
+          CODE_SIGN_ENTITLEMENTS: ""
   ViaTunnel:
     type: tool
     platform: macOS
     sources: [Sources/ViaTunnel]
     dependencies:
       - target: ViaCore
+      - target: ViaOpenConnect
+      - target: CViaOpenConnect
     settings:
-      PRODUCT_BUNDLE_IDENTIFIER: com.quiddance.via.tunnel
-      OTHER_CODE_SIGN_FLAGS: --identifier com.quiddance.via.tunnel
+      groups: [OpenConnectHeaders, OpenConnectLink]
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.quiddance.via.tunnel
+        OTHER_CODE_SIGN_FLAGS: --identifier com.quiddance.via.tunnel
+      configs:
+        Preview:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: "-"
   Via:
     type: application
     platform: macOS
     sources:
       - Sources/ViaApp
     settings:
-      PRODUCT_BUNDLE_IDENTIFIER: com.quiddance.via
-      GENERATE_INFOPLIST_FILE: YES
-      INFOPLIST_KEY_CFBundleDisplayName: Via
-      INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
-      MARKETING_VERSION: "0.1.0"
-      CURRENT_PROJECT_VERSION: "1"
-      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      groups: [OpenConnectHeaders, OpenConnectLink]
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.quiddance.via
+        CODE_SIGN_ENTITLEMENTS: Resources/Via.entitlements
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Via
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        INFOPLIST_KEY_NSSystemExtensionUsageDescription: Via uses a network extension to keep selected apps outside the VPN.
+        MARKETING_VERSION: "0.1.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      configs:
+        Preview:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: "-"
+          CODE_SIGN_ENTITLEMENTS: Resources/ViaPreview.entitlements
+          PRODUCT_NAME: ViaPreview
+          PRODUCT_BUNDLE_IDENTIFIER: com.quiddance.via.preview
+          INFOPLIST_KEY_CFBundleDisplayName: Via Preview
     dependencies:
       - target: ViaCore
+      - target: ViaOpenConnect
+      - target: CViaOpenConnect
       - target: ViaTunnel
         embed: false
+      - target: ViaExclusions
+        embed: true
     postBuildScripts:
+      - name: Embed OpenConnect runtime
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
+        script: /bin/bash "$SRCROOT/Scripts/embed-openconnect.sh"
+        basedOnDependencyAnalysis: false
       - name: Embed tunnel service
         inputFiles:
           - $(BUILT_PRODUCTS_DIR)/ViaTunnel
@@ -56,3 +164,9 @@ schemes:
     build:
       targets:
         Via: all
+  Via Preview:
+    build:
+      targets:
+        Via: all
+    run:
+      config: Preview

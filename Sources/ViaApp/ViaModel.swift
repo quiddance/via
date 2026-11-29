@@ -2,22 +2,27 @@ import AppKit
 import ServiceManagement
 import SwiftUI
 import ViaCore
+import ViaOpenConnect
 
 @MainActor
 final class ViaModel: ObservableObject {
     enum Phase: String {
+        case checking = "Checking VPN status"
+        case unavailable = "VPN status unavailable"
         case idle = "Disconnected"
+        case preparing = "Preparing app rules"
         case signingIn = "Signing in"
         case connecting = "Connecting"
         case connected = "Connected"
         case reconnecting = "Reconnecting"
         case stopping = "Disconnecting"
 
-        var transitioning: Bool { self != .idle && self != .connected }
+        var transitioning: Bool { self != .idle && self != .connected && self != .unavailable }
+        var canDisconnect: Bool { self == .preparing || self == .signingIn || self == .connecting || self == .connected || self == .reconnecting }
     }
 
     enum Setup: Equatable {
-        case missingEngine, needsSigning, disabled, approval, ready
+        case needsSigning, disabled, approval, ready
     }
 
     struct Activity: Identifiable {
@@ -32,7 +37,7 @@ final class ViaModel: ObservableObject {
         didSet { defaults.set(selectedID?.uuidString, forKey: "selectedProfile") }
     }
     @Published private(set) var phase: Phase = .idle
-    @Published private(set) var setup: Setup = .missingEngine
+    @Published private(set) var setup: Setup = .needsSigning
     @Published private(set) var since: Date?
     @Published private(set) var activity: [Activity] = []
     @Published var issue: String?
@@ -48,11 +53,14 @@ final class ViaModel: ObservableObject {
     private let defaults: UserDefaults
     private let credentials = Credentials()
     private let service = SMAppService.daemon(plistName: TunnelIPC.service + ".plist")
-    private var authProcess: Process?
+    private var authentication: OpenConnectSession?
     private var connection: NSXPCConnection?
+    private var observation: UUID?
     private var attempt: UUID?
     private var deadline: Task<Void, Never>?
     private var activeProfile: Profile?
+    private let appExclusions = AppExclusions()
+    private var preparation: Task<Void, Never>?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -64,18 +72,29 @@ final class ViaModel: ObservableObject {
     }
 
     func refreshSetup() {
-        guard OpenConnect.isInstalled else { setup = .missingEngine; return }
-        guard TunnelIPC.peerRequirement(identifier: TunnelIPC.service) != nil else { setup = .needsSigning; return }
-        switch service.status {
-        case .enabled: setup = .ready
-        case .requiresApproval: setup = .approval
-        default: setup = .disabled
+        if let requirement = TunnelIPC.peerRequirement(identifier: TunnelIPC.service) {
+            switch service.status {
+            case .enabled:
+                setup = .ready
+                if connection == nil { observeService(requirement: requirement) }
+                return
+            case .requiresApproval: setup = .approval
+            default: setup = .disabled
+            }
+        } else {
+            setup = .needsSigning
+        }
+        if connection != nil || phase == .unavailable {
+            closeObservation()
+            authentication?.cancel()
+            resetTunnelState()
         }
     }
 
     func enableService() {
         do {
             try service.register()
+            issue = nil
             refreshSetup()
             if setup == .approval { SMAppService.openSystemSettingsLoginItems() }
         } catch {
@@ -87,26 +106,58 @@ final class ViaModel: ObservableObject {
 
     func openApproval() { SMAppService.openSystemSettingsLoginItems() }
 
-    func save(_ profile: Profile) throws {
+    func restartService() {
+        guard canEdit else { return }
+        closeObservation()
+        phase = .checking
+        Task {
+            do {
+                try await service.unregister()
+                // launchd can finish removing the old job after unregister returns.
+                for retry in 0..<4 {
+                    do { try service.register(); break }
+                    catch {
+                        if retry == 3 { throw error }
+                        try await Task.sleep(for: .milliseconds(250 * (retry + 1)))
+                    }
+                }
+                issue = nil
+                resetTunnelState()
+                refreshSetup()
+                if setup == .approval { SMAppService.openSystemSettingsLoginItems() }
+            } catch {
+                resetTunnelState()
+                refreshSetup()
+                report(error.localizedDescription)
+            }
+        }
+    }
+
+    func save(_ profile: Profile, password: String?) throws {
         guard canEdit else { throw ViaError.busy }
         var cleaned = profile
         cleaned.name = cleaned.name.trimmingCharacters(in: .whitespacesAndNewlines)
         cleaned.username = cleaned.username.trimmingCharacters(in: .whitespacesAndNewlines)
         cleaned.group = cleaned.group.trimmingCharacters(in: .whitespacesAndNewlines)
         cleaned.server = try Profile.serverURL(profile.server).absoluteString
+        _ = try ExclusionPolicy(sessionID: UUID(), owner: getuid(), applications: cleaned.excludedApplications, blockedApplications: cleaned.blockedApplications)
         if cleaned.name.isEmpty { cleaned.name = cleaned.host }
         var updated = profiles
+        let previous: Profile?
         if let index = updated.firstIndex(where: { $0.id == cleaned.id }) {
-            let previous = updated[index]
-            if previous.server != cleaned.server || previous.username != cleaned.username ||
-                previous.login != cleaned.login || previous.vpnProtocol != cleaned.vpnProtocol || previous.group != cleaned.group {
-                try credentials.remove(for: cleaned.id)
-            }
+            previous = updated[index]
             updated[index] = cleaned
         } else {
+            previous = nil
             updated.append(cleaned)
         }
-        try persist(updated)
+        try persist(updated) {
+            if cleaned.login == .password, let password {
+                try credentials.save(password, for: cleaned)
+            } else if let previous, previous.passwordScope != cleaned.passwordScope {
+                try credentials.remove(for: cleaned.id)
+            }
+        }
         selectedID = cleaned.id
         issue = nil
     }
@@ -131,6 +182,7 @@ final class ViaModel: ObservableObject {
         guard phase == .idle else { return }
         refreshSetup()
         guard setup == .ready else { showSetup = true; return }
+        guard phase == .idle else { return }
         issue = nil
         if profile.login == .browser {
             begin(profile, password: nil, remember: false)
@@ -138,7 +190,7 @@ final class ViaModel: ObservableObject {
             signingIn = profile
         } else {
             do {
-                if let password = try credentials.password(for: profile.id) {
+                if let password = try credentials.password(for: profile) {
                     begin(profile, password: password, remember: false)
                 } else {
                     signingIn = profile
@@ -155,133 +207,187 @@ final class ViaModel: ObservableObject {
         let token = UUID()
         attempt = token
         activeProfile = profile
-        phase = .signingIn
         issue = nil
-        record("Signing in to \(profile.name)")
-        setDeadline(for: token, seconds: profile.login == .browser ? 300 : 45)
-        do {
-            authProcess = try Authentication.run(profile: profile, password: password) { [weak self] result in
-                guard let self, self.attempt == token else { return }
-                self.authProcess = nil
-                switch result {
-                case .failure(let error): self.finish(issue: error.localizedDescription)
-                case .success(let request):
-                    if remember, let password {
-                        do { try self.credentials.save(password, for: profile.id) }
-                        catch { self.report(error.localizedDescription) }
-                    }
-                    self.phase = .connecting
-                    self.record("Gateway sign-in complete")
-                    self.setDeadline(for: token, seconds: 45)
-                    self.openTunnel(request, token: token)
+        if !profile.hasAppRules {
+            authenticate(profile, password: password, remember: remember, token: token)
+        } else {
+            phase = .preparing
+            preparation = Task {
+                do {
+                    try await appExclusions.prepare(blocking: !profile.blockedApplications.isEmpty)
+                    guard attempt == token else { return }
+                    preparation = nil
+                    authenticate(profile, password: password, remember: remember, token: token)
+                } catch {
+                    guard attempt == token else { return }
+                    finish(issue: error.localizedDescription)
                 }
             }
-        } catch { finish(issue: error.localizedDescription) }
+        }
+    }
+
+    private func authenticate(_ profile: Profile, password: String?, remember: Bool, token: UUID) {
+        phase = .signingIn
+        record("Signing in to \(profile.name)")
+        deadline = Task {
+            do { try await Task.sleep(for: .seconds(profile.login == .browser ? 300 : 45)) } catch { return }
+            guard attempt == token, phase == .signingIn else { return }
+            authentication?.cancel()
+            finish(issue: ViaError.timeout.localizedDescription)
+        }
+        authentication = Authentication.run(profile: profile, password: password) { [weak self] result in
+            guard let self, self.attempt == token else { return }
+            self.authentication = nil
+            switch result {
+            case .failure(let error): self.finish(issue: error.localizedDescription)
+            case .success(let request):
+                if remember, let password {
+                    do { try self.credentials.save(password, for: profile) }
+                    catch { self.report(error.localizedDescription) }
+                }
+                self.deadline?.cancel()
+                self.phase = .connecting
+                self.record("Gateway sign-in complete")
+                self.openTunnel(TunnelStart(sessionID: token, profile: profile, request: request))
+            }
+        }
     }
 
     func disconnect() {
-        guard phase != .idle, phase != .stopping else { return }
-        if phase == .signingIn {
-            authProcess?.terminate()
+        guard phase.canDisconnect else { return }
+        if phase == .preparing || phase == .signingIn {
+            authentication?.cancel()
             finish()
-        } else {
+        } else if let attempt, let proxy = serviceProxy() {
             phase = .stopping
-            sendStop()
+            proxy.stop(attempt.uuidString)
         }
     }
 
-    private func openTunnel(_ request: TunnelRequest, token: UUID) {
+    private func observeService(requirement: String) {
+        let id = UUID()
+        let session = NSXPCConnection(machServiceName: TunnelIPC.service, options: .privileged)
+        session.setCodeSigningRequirement(requirement)
+        session.remoteObjectInterface = NSXPCInterface(with: TunnelService.self)
+        session.exportedInterface = NSXPCInterface(with: TunnelEvents.self)
+        session.exportedObject = Events { [weak self] status in
+            guard let self, self.observation == id else { return }
+            self.receive(status)
+        }
+        let lost: @Sendable () -> Void = { [weak self] in
+            DispatchQueue.main.async { self?.observationLost(id) }
+        }
+        session.invalidationHandler = lost
+        session.interruptionHandler = lost
+        observation = id
+        connection = session
+        phase = .checking
+        deadline = Task {
+            do { try await Task.sleep(for: .seconds(5)) } catch { return }
+            guard phase == .checking else { return }
+            observationLost(id)
+        }
+        session.resume()
+        serviceProxy()?.observe()
+    }
+
+    private func serviceProxy() -> TunnelService? {
+        guard let id = observation, let connection else { return nil }
+        return connection.remoteObjectProxyWithErrorHandler { [weak self] _ in
+            DispatchQueue.main.async { self?.observationLost(id) }
+        } as? TunnelService
+    }
+
+    private func receive(_ status: TunnelStatus) {
+        switch status {
+        case .idle:
+            guard phase == .checking else { return }
+            if issue == ViaError.service.localizedDescription { issue = nil }
+            resetTunnelState()
+        case .active(let snapshot):
+            if attempt == snapshot.id, phase == .stopping, snapshot.phase != .stopping { return }
+            let restored = phase == .checking
+            let previous = phase
+            if attempt != snapshot.id {
+                authentication?.cancel()
+                authentication = nil
+            }
+            deadline?.cancel()
+            if issue == ViaError.service.localizedDescription { issue = nil }
+            attempt = snapshot.id
+            activeProfile = snapshot.profile
+            if selectedID != snapshot.profile.id, profiles.contains(where: { $0.id == snapshot.profile.id }) {
+                selectedID = snapshot.profile.id
+            }
+            since = snapshot.connectedAt
+            switch snapshot.phase {
+            case .connecting: phase = .connecting
+            case .connected:
+                phase = .connected
+                if previous != .connected {
+                    if restored { record("Active VPN connection found") }
+                    else { record(previous == .reconnecting ? "Tunnel restored" : "Tunnel connected") }
+                }
+            case .reconnecting:
+                phase = .reconnecting
+                if previous != .reconnecting { record("Reconnecting to gateway") }
+            case .stopping: phase = .stopping
+            }
+        case .ended(let id, let reason):
+            guard attempt == id else { return }
+            switch reason {
+            case .stopped: finish(issue: issue)
+            case .failed: finish(issue: ViaError.tunnel.localizedDescription)
+            case .certificateRejected: finish(issue: ViaError.certificate.localizedDescription)
+            case .timedOut: finish(issue: ViaError.timeout.localizedDescription)
+            case .exclusionsUnavailable: finish(issue: ViaError.exclusionsUnavailable.localizedDescription)
+            }
+        }
+    }
+
+    private func openTunnel(_ request: TunnelStart) {
         do {
+            guard let proxy = serviceProxy() else { throw ViaError.service }
             let data = try JSONEncoder().encode(request)
-            let session = NSXPCConnection(machServiceName: TunnelIPC.service, options: .privileged)
-            guard let requirement = TunnelIPC.peerRequirement(identifier: TunnelIPC.service) else {
-                throw ViaError.service
-            }
-            session.setCodeSigningRequirement(requirement)
-            session.remoteObjectInterface = NSXPCInterface(with: TunnelService.self)
-            session.exportedInterface = NSXPCInterface(with: TunnelEvents.self)
-            session.exportedObject = Events { [weak self] event in
-                guard let self, self.attempt == token else { return }
-                switch event {
-                case .connected:
-                    guard self.phase != .stopping else { return }
-                    self.deadline?.cancel()
-                    if self.phase != .connected {
-                        self.record(self.since == nil ? "Tunnel connected" : "Tunnel restored")
-                    }
-                    self.phase = .connected
-                    if self.since == nil { self.since = Date() }
-                case .reconnecting:
-                    guard self.phase == .connected else { return }
-                    self.phase = .reconnecting
-                    self.record("Reconnecting to gateway")
-                case .stopped: self.finish(issue: self.issue)
-                case .failed: self.finish(issue: ViaError.tunnel.localizedDescription)
-                }
-            }
-            let lost: @Sendable () -> Void = { [weak self] in
-                Task { @MainActor in
-                    guard let self, self.attempt == token else { return }
-                    self.finish(issue: ViaError.service.localizedDescription)
-                }
-            }
-            session.invalidationHandler = lost
-            session.interruptionHandler = lost
-            connection = session
-            session.resume()
-            guard let proxy = session.remoteObjectProxyWithErrorHandler({ _ in lost() }) as? TunnelService else {
-                throw ViaError.service
-            }
             proxy.start(data) { [weak self] error in
-                if let error {
-                    Task { @MainActor in
-                        guard let self, self.attempt == token else { return }
-                        self.finish(issue: self.phase == .stopping ? self.issue : error)
-                    }
+                guard let error else { return }
+                DispatchQueue.main.async {
+                    guard let self, self.attempt == request.sessionID else { return }
+                    self.finish(issue: self.phase == .stopping ? self.issue : error)
                 }
             }
         } catch { finish(issue: error.localizedDescription) }
     }
 
-    private func sendStop() {
-        let token = attempt
-        guard let proxy = connection?.remoteObjectProxyWithErrorHandler({ [weak self] _ in
-            Task { @MainActor in
-                guard let self, self.attempt == token else { return }
-                self.finish(issue: ViaError.service.localizedDescription)
-            }
-        }) as? TunnelService else {
-            finish(issue: ViaError.service.localizedDescription)
-            return
-        }
-        proxy.stop()
+    private func observationLost(_ id: UUID) {
+        guard observation == id else { return }
+        closeObservation()
+        authentication?.cancel()
+        resetTunnelState()
+        phase = .unavailable
+        report(ViaError.service.localizedDescription)
     }
 
-    private func setDeadline(for token: UUID, seconds: Int) {
-        deadline?.cancel()
-        deadline = Task {
-            do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
-            guard attempt == token, phase != .idle, phase != .connected else { return }
-            if phase == .signingIn {
-                authProcess?.terminate()
-                finish(issue: ViaError.timeout.localizedDescription)
-            } else if phase != .stopping {
-                issue = ViaError.timeout.localizedDescription
-                disconnect()
-            }
-        }
-    }
-
-    private func finish(issue: String? = nil) {
-        attempt = nil
-        deadline?.cancel()
-        deadline = nil
-        authProcess = nil
+    private func closeObservation() {
+        observation = nil
         connection?.invalidate()
         connection = nil
+    }
+
+    private func resetTunnelState() {
+        attempt = nil
+        preparation?.cancel()
+        preparation = nil
+        deadline?.cancel()
+        deadline = nil
+        authentication = nil
         phase = .idle
         since = nil
         activeProfile = nil
+    }
+
+    private func finish(issue: String? = nil) {
+        resetTunnelState()
         if let issue, issue != self.issue { report(issue) }
         else if let issue { record(issue, issue: true) }
         else { record("Disconnected") }
@@ -297,19 +403,21 @@ final class ViaModel: ObservableObject {
         if activity.count > 80 { activity.removeLast() }
     }
 
-    private func persist(_ updated: [Profile]) throws {
-        defaults.set(try JSONEncoder().encode(updated), forKey: "profiles")
+    private func persist(_ updated: [Profile], updateCredentials: () throws -> Void = {}) throws {
+        let encoded = try JSONEncoder().encode(updated)
+        try updateCredentials()
+        defaults.set(encoded, forKey: "profiles")
         profiles = updated
     }
 }
 
 private final class Events: NSObject, TunnelEvents {
-    let handler: @MainActor (TunnelEvent) -> Void
+    let handler: @MainActor (TunnelStatus) -> Void
 
-    init(handler: @escaping @MainActor (TunnelEvent) -> Void) { self.handler = handler }
+    init(handler: @escaping @MainActor (TunnelStatus) -> Void) { self.handler = handler }
 
-    func update(_ raw: String) {
-        guard let event = TunnelEvent(rawValue: raw) else { return }
-        Task { @MainActor in handler(event) }
+    func updateStatus(_ data: Data) {
+        guard let status = try? JSONDecoder().decode(TunnelStatus.self, from: data) else { return }
+        DispatchQueue.main.async { self.handler(status) }
     }
 }

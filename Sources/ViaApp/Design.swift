@@ -1,43 +1,23 @@
 import SwiftUI
 
 struct Palette {
-    let dark: Bool
-    var paper: Color { dark ? Color(hex: 0x161d1a) : Color(hex: 0xf8faf6) }
-    var rail: Color { dark ? Color(hex: 0x1e2722) : Color(hex: 0xebf0e9) }
-    var surface: Color { dark ? Color(hex: 0x232d27) : Color(hex: 0xffffff) }
-    var ink: Color { dark ? Color(hex: 0xf0f5ee) : Color(hex: 0x202f28) }
-    var muted: Color { dark ? Color(hex: 0xa7bbad) : Color(hex: 0x53665b) }
-    var line: Color { dark ? Color(hex: 0x38483e) : Color(hex: 0xd8e3d8) }
-    var selected: Color { dark ? Color(hex: 0x34483a) : Color(hex: 0xdce9db) }
-    var accent: Color { dark ? Color(hex: 0xb2e2ab) : Color(hex: 0x245d40) }
-    var accentText: Color { dark ? Color(hex: 0x152e20) : .white }
-    var warning: Color { dark ? Color(hex: 0xffbd9f) : Color(hex: 0x984527) }
+    let paper = Color(hex: 0x202329)
+    let rail = Color(hex: 0x1a1e25)
+    let surface = Color(hex: 0x282d36)
+    let ink = Color(hex: 0xedf0f5)
+    let muted = Color(hex: 0xa8b2c1)
+    let line = Color(hex: 0x3d4655)
+    let selected = Color(hex: 0x343f50)
+    let accent = Color(hex: 0xa6b8cf)
+    let accentText = Color(hex: 0x182231)
+    let controlTint = Color(hex: 0x586b85)
+    let warning = Color(hex: 0xe2ac99)
 }
 
 extension Color {
     fileprivate init(hex: UInt32) {
         self.init(red: Double((hex >> 16) & 255) / 255, green: Double((hex >> 8) & 255) / 255,
                   blue: Double(hex & 255) / 255)
-    }
-}
-
-struct ViaMark: View {
-    let size: CGFloat
-    let color: Color
-    let foreground: Color
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: size * 0.29).fill(color)
-            Path { path in
-                path.move(to: CGPoint(x: size * 0.25, y: size * 0.40))
-                path.addLine(to: CGPoint(x: size * 0.47, y: size * 0.68))
-                path.addLine(to: CGPoint(x: size * 0.72, y: size * 0.32))
-            }
-            .stroke(foreground, style: StrokeStyle(lineWidth: size * 0.105, lineCap: .round, lineJoin: .round))
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
     }
 }
 

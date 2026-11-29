@@ -1,7 +1,10 @@
 .DS_Store
 .build/
 .build-xcode/
+.build-exclusions/
+.build-exclusions-signed/
 DerivedData/
 *.xcuserstate
 xcuserdata/
 .via-git/
+com.apple.DeveloperTools/

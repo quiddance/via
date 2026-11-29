@@ -4,10 +4,9 @@ import ViaCore
 
 struct Dashboard: View {
     @ObservedObject var model: ViaModel
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var deleting: Profile?
-    private var palette: Palette { Palette(dark: scheme == .dark) }
+    private let palette = Palette()
     private var profile: Profile? { model.active ?? model.selected }
 
     var body: some View {
@@ -29,12 +28,17 @@ struct Dashboard: View {
             }
             .background(palette.paper)
         }
+        .ignoresSafeArea(.container, edges: .top)
         .foregroundStyle(palette.ink)
+        .tint(palette.controlTint)
+        .preferredColorScheme(.dark)
         .onChange(of: model.phase) { _, phase in
             AccessibilityNotification.Announcement(phase.rawValue).post()
         }
         .sheet(item: $model.editing) { draft in
-            ProfileEditor(draft: draft, isNew: !model.profiles.contains { $0.id == draft.id }) { try model.save($0) }
+            ProfileEditor(draft: draft, isNew: !model.profiles.contains { $0.id == draft.id }) { profile, password in
+                try model.save(profile, password: password)
+            }
         }
         .sheet(item: $model.signingIn) { profile in
             PasswordSheet(profile: profile) { password, remember in
@@ -55,15 +59,9 @@ struct Dashboard: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                ViaMark(size: 36, color: palette.accent, foreground: palette.accentText)
-                Text("Via")
-                    .font(.system(size: 29, weight: .semibold, design: .rounded))
-                    .tracking(-1.5)
-            }
-            .padding(.horizontal, 19)
-            .padding(.top, 24)
-            .padding(.bottom, 30)
+            sidebarMasthead
+                .padding(.top, 42)
+                .padding(.bottom, 25)
 
             HStack {
                 Text("VPN Profiles").font(.system(size: 12, weight: .semibold)).foregroundStyle(palette.muted)
@@ -113,6 +111,32 @@ struct Dashboard: View {
             .padding(19)
         }
         .background(palette.rail)
+    }
+
+    @ViewBuilder
+    private var sidebarMasthead: some View {
+        let content = HStack(spacing: 10) {
+            Image("BrandMark")
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
+                .frame(width: 36, height: 36)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .accessibilityHidden(true)
+            Text("Via")
+                .font(.system(size: 29, weight: .semibold, design: .rounded))
+                .tracking(-1.5)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 19)
+        .padding(.vertical, 5)
+        .contentShape(Rectangle())
+
+        if #available(macOS 15, *) {
+            content.gesture(WindowDragGesture())
+        } else {
+            content
+        }
     }
 
     private func profileRow(_ profile: Profile) -> some View {
@@ -225,14 +249,19 @@ struct Dashboard: View {
 
     private var mainAction: some View {
         Button {
-            if model.phase != .idle { model.disconnect() }
+            if model.phase == .unavailable { model.refreshSetup() }
+            else if model.phase.canDisconnect { model.disconnect() }
             else if let profile { model.connect(profile) }
             else { model.editing = Profile() }
         } label: {
             switch model.phase {
+            case .checking:
+                Text("Checking…")
+            case .unavailable:
+                Label("Check Again", systemImage: "arrow.clockwise")
             case .idle:
                 Label(profile == nil ? "New Profile" : "Connect", systemImage: profile == nil ? "plus" : "power")
-            case .signingIn, .connecting:
+            case .preparing, .signingIn, .connecting:
                 Label("Cancel", systemImage: "xmark")
             case .connected, .reconnecting:
                 Label("Disconnect", systemImage: "power")
@@ -241,7 +270,7 @@ struct Dashboard: View {
             }
         }
         .buttonStyle(PrimaryStyle(palette: palette))
-        .disabled(model.phase == .stopping)
+        .disabled(model.phase == .checking || model.phase == .stopping)
     }
 
     @ViewBuilder
@@ -264,6 +293,14 @@ struct Dashboard: View {
                     } else {
                         detailRow("Account", icon: "person.crop.circle", value: profile.username.isEmpty ? "—" : profile.username)
                     }
+                    if !profile.excludedApplications.isEmpty {
+                        Divider().overlay(palette.line).padding(.leading, 43)
+                        detailRow("Excluded Apps", icon: "app.dashed", value: profile.excludedApplications.map(\.name).joined(separator: ", "))
+                    }
+                    if !profile.blockedApplications.isEmpty {
+                        Divider().overlay(palette.line).padding(.leading, 43)
+                        detailRow("Blocked Apps", icon: "hand.raised", value: profile.blockedApplications.map(\.name).joined(separator: ", "))
+                    }
                 }
                 .font(.system(size: 12))
                 .background(palette.surface, in: RoundedRectangle(cornerRadius: 12))
@@ -277,8 +314,8 @@ struct Dashboard: View {
                         .foregroundStyle(palette.accent)
                         .frame(width: 35)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Set up the VPN engine").font(.system(size: 14, weight: .semibold))
-                        Text("Install OpenConnect and allow Via to manage the tunnel.")
+                        Text("Enable the tunnel service").font(.system(size: 14, weight: .semibold))
+                        Text("Allow Via to create VPN tunnels in System Settings.")
                             .font(.system(size: 12)).foregroundStyle(palette.muted)
                     }
                     Spacer()
